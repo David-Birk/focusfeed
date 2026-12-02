@@ -65,6 +65,20 @@ class MainActivity : Activity() {
     private lateinit var renderer: LiveViewRenderer
     private lateinit var root: FrameLayout
     private lateinit var settingsPanel: View
+    private lateinit var overlayGroup: View
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private var overlaysShown = true
+    private val hideOverlays = Runnable {
+        overlaysShown = false
+        overlayGroup.animate().alpha(0f).setDuration(250).withEndAction { if (!overlaysShown) overlayGroup.visibility = View.INVISIBLE }
+    }
+
+    /** Shows the controls and (re)starts the idle timer. */
+    private fun kickOverlays() {
+        overlaysShown = true
+        overlayGroup.animate().cancel(); overlayGroup.visibility = View.VISIBLE; overlayGroup.alpha = 1f
+        ui.removeCallbacks(hideOverlays); ui.postDelayed(hideOverlays, 5000)
+    }
     private lateinit var gridOverlay: GridOverlay
     private lateinit var infoText: TextView
     private lateinit var peakButton: Button
@@ -349,6 +363,8 @@ class MainActivity : Activity() {
     }
 
     private fun onTap(x: Float, y: Float) {
+        if (!overlaysShown) { kickOverlays(); return } // first tap only brings the controls back
+        kickOverlays()
         val c = activeCam ?: return
         if (store.width == 0) return
         val (u, v) = imagePoint(x, y)
@@ -361,6 +377,7 @@ class MainActivity : Activity() {
 
     /** Double tap cycles 1× → 5× → 10× → 1× (camera-side zoom, not digital). */
     private fun onDoubleTap(x: Float, y: Float) {
+        if (overlaysShown) kickOverlays()
         val c = activeCam ?: return
         if (store.width == 0) return
         val (u, v) = imagePoint(x, y)
@@ -412,10 +429,14 @@ class MainActivity : Activity() {
         return FrameLayout(this).apply {
             addView(gl); addView(gridOverlay)
             addView(infoText, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(8), 0, 0, dp(8)) })
-            addView(liveStatus, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(8), dp(8), 0, 0) })
-            addView(bar, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(8), dp(8), 0) })
-            addView(settingsPanel, FrameLayout.LayoutParams(dp(280), -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(60)) })
-            addView(bottom, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(8)) })
+            // Everything the user operates fades out after a few idle seconds; the group itself is not clickable, so touches reach the image.
+            overlayGroup = FrameLayout(context).apply {
+                addView(liveStatus, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(8), dp(8), 0, 0) })
+                addView(bar, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(8), dp(8), 0) })
+                addView(settingsPanel, FrameLayout.LayoutParams(dp(280), -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(60)) })
+                addView(bottom, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(8)) })
+            }
+            addView(overlayGroup, FrameLayout.LayoutParams(-1, -1))
         }
     }
 
@@ -447,6 +468,7 @@ class MainActivity : Activity() {
         live.visibility = if (sc == LIVE) View.VISIBLE else View.INVISIBLE
         transfer.visibility = if (sc == TRANSFER) View.VISIBLE else View.GONE
         if (sc != LIVE) stats = ""
+        if (sc == LIVE) kickOverlays() else ui.removeCallbacks(hideOverlays)
     }
 
     // Only the cable being plugged in starts a session by itself. Every stop tears the session down so the camera is never left locked.
@@ -457,6 +479,11 @@ class MainActivity : Activity() {
     override fun onStop() { job?.cancel(); super.onStop() }
     override fun onResume() { super.onResume(); gl.onResume() }
     override fun onPause() { gl.onPause(); super.onPause() }
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (screen == LIVE && overlaysShown && ev.action == MotionEvent.ACTION_DOWN) kickOverlays() // any touch on a control keeps it visible
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onBackPressed() { if (screen != LANDING) screenJob?.cancel() else super.onBackPressed() }
 
     private fun findAndConnect() {
