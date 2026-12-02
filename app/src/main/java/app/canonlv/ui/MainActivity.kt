@@ -273,7 +273,18 @@ class MainActivity : Activity() {
 
     private fun fmtDate(d: String) = if (d.length >= 13) "${d.take(4)}-${d.substring(4, 6)}-${d.substring(6, 8)} ${d.substring(9, 11)}:${d.substring(11, 13)}" else d
 
-    private suspend fun runTransfer(s: PtpSession) {
+    /**
+     * Waits for the next item, polling camera events every 500 ms meanwhile. The official app keeps asking for events all the time; a host
+     * that goes quiet makes the camera show "waiting to connect" and drop the Wi-Fi.
+     */
+    private suspend fun <T : Any> receiveKeepAlive(q: Channel<T>, cam: EosCamera): T {
+        while (true) {
+            withTimeoutOrNull(500) { q.receive() }?.let { return it }
+            cam.pollEvents()
+        }
+    }
+
+    private suspend fun runTransfer(s: PtpSession, cam: EosCamera) {
         val handles = PtpFiles.handles(s).takeLast(300) // newest 300 objects; scanning thousands would take minutes
         val raws = ArrayList<PtpObject>()
         for ((i, h) in handles.withIndex()) {
@@ -294,7 +305,7 @@ class MainActivity : Activity() {
                     BitmapFactory.decodeByteArray(d, 0, d.size)?.let { thumbs[o.handle] = it; runOnUiThread { gridAdapter.notifyDataSetChanged() } }
                 }
             }
-            try { for (batch in q) for (o in batch) download(s, o) } finally { downloads = null }
+            try { while (true) for (o in receiveKeepAlive(q, cam)) download(s, o) } finally { downloads = null }
         }
     }
 
@@ -566,11 +577,12 @@ class MainActivity : Activity() {
                         cam.enterRemote()
                         val q = Channel<Int>(Channel.UNLIMITED); cmds = q
                         setConnected(true, model, if (wifi) "WLAN" else "USB")
-                        for (c in q) {
+                        while (true) {
+                            val c = receiveKeepAlive(q, cam)
                             val sub = Job(coroutineContext[Job]).also { j -> screenJob = j }
                             try {
                                 withContext(sub) {
-                                    if (c == TRANSFER) { show(TRANSFER); runTransfer(s) }
+                                    if (c == TRANSFER) { show(TRANSFER); runTransfer(s, cam) }
                                     else {
                                         activeCam = cam; cx = -1
                                         cam.start()
