@@ -95,6 +95,10 @@ The UI text is currently German.
 - Only the M50 is known to work. Other EOS bodies behave differently (remote mode value, EVF output values, zoom).
 - Opening the camera's playback mode pauses live view; the app waits and tries to restart it.
 
+## License
+
+[MIT](LICENSE). See [NOTICE.md](NOTICE.md) for third-party credits (libgphoto2) and trademarks.
+
 ## Credits
 
 [libgphoto2](https://github.com/gphoto/libgphoto2) for the Canon EOS protocol knowledge. Built with Claude Code.
