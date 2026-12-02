@@ -1,0 +1,10 @@
+local.properties
+.gradle/
+.kotlin/
+build/
+.idea/
+*.apk
+# network captures contain unrelated traffic of the capturing phone: never commit
+captures/
+*.pcap
+*.pcapng
