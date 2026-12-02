@@ -582,8 +582,8 @@ class MainActivity : Activity() {
                         withContext(NonCancellable) {
                             cmds = null; activeCam = null; log.quiet = false
                             setConnected(false)
-                            cam.stop()
-                            try { s.closeSession() } catch (e: Exception) { log.log("CloseSession: $e") }
+                            if (wifi) cam.stopWifi() // the camera then shuts its Wi-Fi off itself, as with Camera Connect
+                            else { cam.stop(); try { s.closeSession() } catch (e: Exception) { log.log("CloseSession: $e") } }
                             log.log("Sitzung beendet")
                         }
                     }

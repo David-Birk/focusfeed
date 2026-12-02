@@ -128,6 +128,21 @@ class EosCamera(private val s: PtpSession, private val log: (String) -> Unit, pr
         step("EVFOutputDevice=TFT") { setProp(Eos.PROP_EVF_OUTPUT_DEVICE, Eos.OUT_TFT) }
     }
 
+    /**
+     * Leaving over Wi-Fi exactly like Camera Connect (from a packet capture): output back to TFT, 913E(1), PushMode=1, 902F, then
+     * NetworkCommunicationMode=0 - the camera answers by resetting the connection and shutting its Wi-Fi off itself.
+     * Deliberately no SetRemoteMode(0)/SetEventMode(0)/CloseSession: the official app never sends them, and with them the camera stayed "busy".
+     */
+    suspend fun stopWifi() {
+        leaveLive()
+        try { drainEvents() } catch (e: Exception) { log("drain failed: $e") }
+        step("913E(1)") { s.transaction(0x913E, 1) }
+        step("PushMode=1") { setProp(0xD136, 1) }
+        try { drainEvents() } catch (e: Exception) { log("drain failed: $e") }
+        step("902F") { s.transaction(0x902F) }
+        step("NetworkCommunicationMode=0") { setProp(0xD175, 0) }
+    }
+
     /** Best-effort: each step is attempted even if the previous one failed, so the camera is not left locked. */
     suspend fun stop() {
         leaveLive()
