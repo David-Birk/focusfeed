@@ -34,6 +34,7 @@ Measured by the on-screen overlay (request → shown), on the author's setup:
 - Wi-Fi: finds the camera itself in the local /24 (camera as access point, camera on your router, or camera on the phone's hotspot)
 - RAW browser: thumbnails as tiles, tick the ones you want, download to `Download/CanonRAW` (CR3/CR2 only)
 - One connection, switch between live view and RAW browser without reconnecting
+- Home screen like the official app; long-press the camera picture to use your own photo of your camera (nothing from Canon is bundled)
 - Exportable debug log with every PTP container as hex and timings
 
 ### What has been tested

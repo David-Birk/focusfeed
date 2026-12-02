@@ -93,6 +93,7 @@ class MainActivity : Activity() {
     private val picked = LinkedHashSet<Int>()
     private val saved = HashSet<Int>()
     private lateinit var camName: TextView
+    private lateinit var camImage: ImageView
     private lateinit var connBadge: TextView
     private lateinit var connectRow: View
     private lateinit var disconnectPill: View
@@ -178,7 +179,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(32), dp(16), dp(24))
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), 0, dp(8), dp(8))
-                addView(ImageView(context).apply { setImageResource(R.drawable.ic_camera) })
+                camImage = ImageView(context).apply {
+                    adjustViewBounds = true; maxWidth = dp(150); maxHeight = dp(110)
+                    val f = File(filesDir, "camera.png")
+                    if (f.exists()) setImageBitmap(BitmapFactory.decodeFile(f.path)) else setImageResource(R.drawable.ic_camera)
+                    // Own picture instead of a bundled one: Canon's product photos are not ours to ship.
+                    setOnLongClickListener { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), PICK_IMAGE); true }
+                }
+                addView(camImage)
                 addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, 0, 0); addView(camName); addView(connBadge) })
             })
             addView(connectRow); addView(disconnectPill); addView(ipField)
@@ -195,7 +203,8 @@ class MainActivity : Activity() {
 
     private fun setConnected(c: Boolean, label: String = "", kind: String = "") = runOnUiThread {
         connected = c; camLabel = label; connKind = kind
-        camName.text = if (c) label.removePrefix("Canon ") else "Keine Kamera"
+        if (c) prefs.edit().putString("cam", label).apply()
+        camName.text = (if (c) label else prefs.getString("cam", "")!!).removePrefix("Canon ").ifEmpty { "Keine Kamera" }
         connBadge.text = if (c) "● verbunden · $kind" else "nicht verbunden"
         connBadge.setTextColor(if (c) 0xFF2E9E5B.toInt() else 0xFF7A7F85.toInt())
         connectRow.visibility = if (c) View.GONE else View.VISIBLE; ipField.visibility = connectRow.visibility
@@ -599,9 +608,23 @@ class MainActivity : Activity() {
             .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Log teilen"))
     }
 
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        val uri = data?.data ?: return
+        if (req != PICK_IMAGE || res != RESULT_OK) return
+        try {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, opts) }
+            opts.inSampleSize = maxOf(1, opts.outWidth / 800); opts.inJustDecodeBounds = false
+            val bmp = contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, opts) } ?: return
+            File(filesDir, "camera.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            camImage.setImageBitmap(bmp)
+        } catch (e: Exception) { log.log("Bild laden fehlgeschlagen: $e") }
+    }
+
     override fun onDestroy() { scope.cancel(); unregisterReceiver(permReceiver); super.onDestroy() }
 
-    companion object { const val LANDING = 0; const val LIVE = 1; const val TRANSFER = 2
+    companion object { const val PICK_IMAGE = 7; const val LANDING = 0; const val LIVE = 1; const val TRANSFER = 2
         const val ACTION_PERM = "app.canonlv.USB_PERMISSION" }
 }
 
