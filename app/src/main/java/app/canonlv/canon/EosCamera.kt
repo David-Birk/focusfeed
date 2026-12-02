@@ -21,8 +21,8 @@ class EosCamera(private val s: PtpSession, private val log: (String) -> Unit, pr
     private fun le(n: Int) = ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN)
 
     /** Drains one GetEvent batch; only PropValueChanged (0xC189) is tracked. */
-    /** Like libgphoto2's ptp_check_eos_events and Camera Connect: ask again until the camera reports an empty list. */
-    suspend fun drainEvents() { for (i in 0 until 20) if (pollEvents() == 0) return }
+    /** Like libgphoto2's ptp_check_eos_events and Camera Connect: ask again until the camera reports an empty list (bounded). */
+    suspend fun drainEvents() { for (i in 0 until 5) if (pollEvents() == 0) return } // capped: the camera keeps emitting status events, so "empty" may never come
 
     /** One GetEvent round trip; returns how many event records it contained. */
     suspend fun pollEvents(): Int {
@@ -132,7 +132,7 @@ class EosCamera(private val s: PtpSession, private val log: (String) -> Unit, pr
     suspend fun stop() {
         leaveLive()
         step("SetRemoteMode(0)") { remoteMode(0) }
-        step("SetRemoteMode(1)") { remoteMode(1) } // libgphoto2: re-enables the camera display
+        // No SetRemoteMode(1) here: libgphoto2 sends it on DSLRs to bring the display back, but on the M50 it appears to leave the camera "busy".
         step("SetEventMode(0)") { eventMode(0) }
     }
 }
