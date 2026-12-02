@@ -557,7 +557,7 @@ class MainActivity : Activity() {
     }
 
     private fun share() {
-        val f = File(cacheDir, "logs").apply { mkdirs() }.resolve("canon-log.txt").also(log::writeTo)
+        val f = File(cacheDir, "logs").apply { mkdirs() }.resolve("focusfeed-log.txt").also(log::writeTo)
         val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Log teilen"))

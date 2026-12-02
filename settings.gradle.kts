@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "canon-liveview"
+rootProject.name = "focusfeed"
 include(":app")

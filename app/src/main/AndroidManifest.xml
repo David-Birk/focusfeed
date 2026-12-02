@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-feature android:name="android.hardware.usb.host" android:required="true" />
-    <application android:label="Canon LiveView" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+    <application android:label="FocusFeed" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <activity android:name=".ui.MainActivity" android:exported="true" android:screenOrientation="fullSensor" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

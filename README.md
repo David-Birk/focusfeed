@@ -1,4 +1,6 @@
-# Canon LiveView
+# FocusFeed
+
+*Unofficial live-view focus monitor for the Canon EOS M50.* Not made, endorsed or supported by Canon.
 
 An Android app that shows the live view of a **Canon EOS M50** as a low-latency focus monitor, over **USB (OTG)** or **Wi-Fi (PTP/IP)**, and can pull **RAW** files off the camera. Native Kotlin, no root, no NDK.
 
@@ -47,7 +49,7 @@ Only on **one Canon EOS M50 (first generation)** and **one Samsung Galaxy S23 Ul
 
 ## How it works
 
-Strictly layered (`app/src/main/java/app/canonlv/`):
+Strictly layered (`app/src/main/java/app/canonlv/`; the internal package name is a leftover from an earlier working title):
 
 | Layer | Files |
 |---|---|
