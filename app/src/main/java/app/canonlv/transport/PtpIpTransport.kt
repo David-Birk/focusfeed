@@ -93,6 +93,20 @@ class PtpIpTransport private constructor(private val cmd: Socket, private val ev
         private const val END_DATA = 12; private const val PING = 13; private const val PONG = 14
         private const val MAX_PACKET = 64 shl 20
 
+        /**
+         * Camera Connect fetches the camera's UPnP description right before every PTP/IP connection (seen in a capture). Plain socket HTTP,
+         * because Android's cleartext policy blocks HttpURLConnection here. Returns the body, or null if the camera did not answer.
+         */
+        suspend fun fetchDescription(host: String, factory: SocketFactory): String? = withContext(Dispatchers.IO) {
+            try {
+                factory.createSocket().use { sk ->
+                    sk.soTimeout = 3000; sk.connect(InetSocketAddress(host, 49152), 3000)
+                    sk.getOutputStream().apply { write("GET /upnp/CameraDevDesc.xml HTTP/1.1\r\nHost: $host:49152\r\n\r\n".toByteArray()); flush() }
+                    sk.getInputStream().readBytes().toString(Charsets.UTF_8) // the camera closes the connection after the response
+                }
+            } catch (e: IOException) { null }
+        }
+
         /** [factory] should come from the Wi-Fi Network so traffic does not leak onto mobile data. */
         suspend fun connect(host: String, factory: SocketFactory, guid: ByteArray, name: String, log: (String) -> Unit = {}): PtpIpTransport = withContext(Dispatchers.IO) {
             val t0 = System.nanoTime(); fun ms() = (System.nanoTime() - t0) / 1_000_000

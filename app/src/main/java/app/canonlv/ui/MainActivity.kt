@@ -539,6 +539,8 @@ class MainActivity : Activity() {
             }
             if (host == null) { log.log("Keine Kamera gefunden – WLAN-Modus „Fernaufnahme“ aktiv?"); return@run null }
             log.log("Verbinde… (Kennung %s…)".format(guid().take(4).joinToString("") { "%02x".format(it) }))
+            val desc = PtpIpTransport.fetchDescription(host, factoryFor(host))
+            log.log("UPnP-Beschreibung: " + (desc?.let { d -> Regex("<(friendlyName|X_onService)[^>]*>([^<]*)<").findAll(d).joinToString { it.groupValues[2] } } ?: "keine Antwort"))
             // The camera sometimes ignores the first attempt (stale previous session, pending on-screen confirmation): retry a few times.
             for (attempt in 1..3) {
                 try { return@run PtpIpTransport.connect(host, factoryFor(host), guid(), Build.MODEL, log::log) }
