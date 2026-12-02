@@ -519,9 +519,17 @@ class MainActivity : Activity() {
             }
             if (host == null) { log.log("Keine Kamera gefunden – WLAN-Modus „Fernaufnahme“ aktiv?"); return@run null }
             log.log("Verbinde… (Kennung %s…)".format(guid().take(4).joinToString("") { "%02x".format(it) }))
-            try { PtpIpTransport.connect(host, factoryFor(host), guid(), Build.MODEL) }
-            catch (e: java.net.SocketTimeoutException) { log.log("Kamera antwortet nicht – ggf. hängt eine alte Sitzung: WLAN an der Kamera aus/an"); null }
-            catch (e: Exception) { log.log("WLAN-Verbindung fehlgeschlagen: $e"); null }
+            // The camera sometimes ignores the first attempt (stale previous session, pending on-screen confirmation): retry a few times.
+            for (attempt in 1..3) {
+                try { return@run PtpIpTransport.connect(host, factoryFor(host), guid(), Build.MODEL, log::log) }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    log.log("Versuch $attempt/3 fehlgeschlagen: ${e.javaClass.simpleName}: ${e.message}")
+                    if (attempt < 3) delay(3000)
+                }
+            }
+            log.log("Kamera antwortet nicht – ggf. hängt eine alte Sitzung: WLAN an der Kamera aus/an")
+            null
         }
     }
 
@@ -576,6 +584,7 @@ class MainActivity : Activity() {
                             setConnected(false)
                             cam.stop()
                             try { s.closeSession() } catch (e: Exception) { log.log("CloseSession: $e") }
+                            log.log("Sitzung beendet")
                         }
                     }
                 }

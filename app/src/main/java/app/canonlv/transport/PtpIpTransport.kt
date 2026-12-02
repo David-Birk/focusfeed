@@ -94,7 +94,8 @@ class PtpIpTransport private constructor(private val cmd: Socket, private val ev
         private const val MAX_PACKET = 64 shl 20
 
         /** [factory] should come from the Wi-Fi Network so traffic does not leak onto mobile data. */
-        suspend fun connect(host: String, factory: SocketFactory, guid: ByteArray, name: String): PtpIpTransport = withContext(Dispatchers.IO) {
+        suspend fun connect(host: String, factory: SocketFactory, guid: ByteArray, name: String, log: (String) -> Unit = {}): PtpIpTransport = withContext(Dispatchers.IO) {
+            val t0 = System.nanoTime(); fun ms() = (System.nanoTime() - t0) / 1_000_000
             fun le(n: Int) = ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN)
             fun open() = factory.createSocket().apply {
                 tcpNoDelay = true; soTimeout = 5000; receiveBufferSize = 1 shl 20
@@ -110,13 +111,19 @@ class PtpIpTransport private constructor(private val cmd: Socket, private val ev
                 return ByteBuffer.wrap(r).order(ByteOrder.LITTLE_ENDIAN)
             }
             val c = open()
+            log("TCP verbunden nach ${ms()} ms")
             try {
                 val nm = (name + "\u0000").toByteArray(Charsets.UTF_16LE)
                 c.soTimeout = 30_000 // the camera may wait for an on-screen confirmation of a new device
-                val connNo = c.exchange(INIT_CMD_REQ, le(16 + nm.size + 4).put(guid).put(nm).putInt(0x00010000).array(), INIT_CMD_ACK).int
+                val ack = c.exchange(INIT_CMD_REQ, le(16 + nm.size + 4).put(guid).put(nm).putInt(0x00010000).array(), INIT_CMD_ACK)
+                val connNo = ack.int
+                val camGuid = ByteArray(16).also { ack.get(it) }.joinToString("") { "%02x".format(it) }
+                val camName = StringBuilder().also { sb -> while (ack.remaining() >= 2) { val ch = ack.getShort().toInt().toChar(); if (ch == '\u0000') break; sb.append(ch) } }
+                log("Init-Ack nach ${ms()} ms: Kamera \"$camName\", Verbindung #$connNo, Kamera-GUID ${camGuid.take(8)}…")
                 c.soTimeout = 5000
                 val e = open()
                 try { e.exchange(INIT_EVT_REQ, le(4).putInt(connNo).array(), INIT_EVT_ACK) } catch (x: Exception) { e.close(); throw x }
+                log("Event-Kanal bereit nach ${ms()} ms")
                 PtpIpTransport(c, e)
             } catch (x: Exception) { c.close(); throw x }
         }
